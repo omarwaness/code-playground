@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bun Playground</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+      :root {
+        --bg-dark: #0f172a;
+        --panel-bg: #1e293b;
+        --accent: #4ade80; /* Bun-ish Pink */
+        --accent-hover: #db2777;
+        --text-main: #f8fafc;
+        --text-dim: #94a3b8;
+        --border: #334155;
+        --success: #4ade80;
+        --error: #fb7185;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: 'Inter', sans-serif;
+        background-color: var(--bg-dark);
+        color: var(--text-main);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* Header Styling */
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem 1.5rem;
+        background: var(--panel-bg);
+        border-bottom: 1px solid var(--border);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        z-index: 10;
+      }
+
+      header h2 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Layout Container */
+      .main-container {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+
+      /* Editor Panel */
+      #editor-container {
+        flex: 1;
+        border-right: 1px solid var(--border);
+        position: relative;
+      }
+
+      #editor {
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Output Panel */
+      .output-panel {
+        width: 400px;
+        background: #020617;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .output-header {
+        padding: 0.5rem 1rem;
+        background: var(--panel-bg);
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: var(--text-dim);
+        border-bottom: 1px solid var(--border);
+      }
+
+      #output {
+        padding: 1.5rem;
+        margin: 0;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        color: var(--success);
+        overflow: auto;
+        flex: 1;
+        white-space: pre-wrap;
+      }
+
+      /* Button Styling */
+      .run-btn {
+        background-color: var(--accent);
+        color: white;
+        border: none;
+        padding: 0.5rem 1.25rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .run-btn:hover {
+        background-color: var(--accent-hover);
+        transform: translateY(-1px);
+      }
+
+      .run-btn:active {
+        transform: translateY(0);
+      }
+
+      /* Status Icons */
+      .error-text { color: var(--error); }
+
+      /* Responsive adjustment */
+      @media (max-width: 768px) {
+        .main-container { flex-direction: column; }
+        .output-panel { width: 100%; height: 30vh; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <header>
+      <h2>Bun Playground</h2>
+      <button class="run-btn" onclick="runCode()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Run Code
+      </button>
+    </header>
+
+    <div class="main-container">
+      <div id="editor-container">
+        <div id="editor"></div>
+      </div>
+
+      <div class="output-panel">
+        <div class="output-header">Console Output</div>
+        <pre id="output">Waiting for input...</pre>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/monaco-editor@latest/min/vs/loader.js"></script>
+
+    <script>
+      let editor
+
+      require.config({
+        paths: { vs: 'https://unpkg.com/monaco-editor@latest/min/vs' }
+      })
+
+      require(['vs/editor/editor.main'], function () {
+        editor = monaco.editor.create(document.getElementById('editor'), {
+          value: `// Welcome to the Bun Playground\nconsole.log("Hello Bun Playground 🚀");\n\nconst greet = (name) => \`Cooking with \${name}...\`;\nconsole.log(greet("Bun"));`,
+          language: 'javascript',
+          theme: 'vs-dark',
+          automaticLayout: true,
+          fontSize: 14,
+          fontFamily: 'JetBrains Mono',
+          minimap: { enabled: false },
+          padding: { top: 20 }
+        })
+      })
+
+      async function runCode() {
+        const outputElement = document.getElementById('output')
+        const btn = document.querySelector('.run-btn')
+        
+        // Visual feedback
+        btn.style.opacity = '0.7'
+        btn.innerText = 'Running...'
+        outputElement.textContent = 'Executing...'
+
+        try {
+          const code = editor.getValue()
+          const res = await fetch('/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          })
+
+          const data = await res.json()
+          let output = ''
+
+          if (data.output) output += data.output
+          if (data.error) {
+            output += `\n<span class="error-text">❌ ${data.error}</span>`
+            outputElement.innerHTML = output
+          } else {
+            outputElement.textContent = output || '> Success (no output)'
+          }
+        } catch (err) {
+          outputElement.innerHTML = `<span class="error-text">❌ Connection Error: ${err.message}</span>`
+        } finally {
+          btn.style.opacity = '1'
+          btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Run Code`
+        }
+      }
+    </script>
+  </body>
+</html>
