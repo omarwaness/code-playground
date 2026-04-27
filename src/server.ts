@@ -18,8 +18,24 @@ const server = Bun.serve({
 
 console.log(`🚀 Server running at http://localhost:${server.port}`);
 
+type RunRequestBody = {
+  code: string;
+};
+
 async function handleRun(req: Request) {
-  const { code } = await req.json();
+  const body = await req.json() as RunRequestBody;
+
+  if (typeof body.code !== "string") {
+    return Response.json(
+      {
+        output: null,
+        error: "Invalid request body",
+      },
+      { status: 400 },
+    );
+  }
+
+  const { code } = body;
 
   const TIMEOUT_MS = 2000;
   let killed = false;
